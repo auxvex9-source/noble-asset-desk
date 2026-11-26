@@ -5,6 +5,7 @@ export const TXN_TYPES = [
   "TRADE_LOST",
   "STOCK_PURCHASE",
   "STOCK_SELL",
+  "MAMBA_SUBSCRIPTION",
 ] as const;
 
 export type TxnType = (typeof TXN_TYPES)[number];
@@ -16,6 +17,7 @@ export const TXN_META: Record<TxnType, { label: string; tone: "success" | "dange
   TRADE_LOST: { label: "Trade lost", tone: "danger" },
   STOCK_PURCHASE: { label: "Stock purchase", tone: "danger" },
   STOCK_SELL: { label: "Stock sale", tone: "success" },
+  MAMBA_SUBSCRIPTION: { label: "Mamba Robot subscription", tone: "neutral" },
 };
 
 export function txnMeta(type: string | null | undefined) {

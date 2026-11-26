@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, CandlestickChart, LineChart, Loader2, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Bot, CandlestickChart, LineChart, Loader2, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { WithdrawalsDialog } from "@/components/admin/WithdrawalsDialog";
 import { UserStocksDialog } from "@/components/admin/UserStocksDialog";
 import { ForexStatsDialog } from "@/components/admin/ForexStatsDialog";
 import { StockChannelDialog } from "@/components/admin/StockChannelDialog";
+import { MambaAdminDialog } from "@/components/admin/MambaAdmin";
 import { useState } from "react";
 import {
   Dialog,
@@ -46,6 +47,7 @@ function AdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showWithdrawals, setShowWithdrawals] = useState(false);
+  const [showMamba, setShowMamba] = useState(false);
   const [showStocks, setShowStocks] = useState(false);
   const [showForex, setShowForex] = useState(false);
   const [showChannel, setShowChannel] = useState(false);
@@ -185,16 +187,36 @@ function AdminPage() {
               </h1>
             </div>
           </div>
-          <Button
-            variant="gold"
-            size="icon"
-            aria-label="Open admin actions"
-            title="Open admin actions"
-            onClick={() => setShowAdminMenu(true)}
-          >
-            <Menu className="size-5" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="gold" onClick={() => setShowMamba(true)}>
+              <Bot className="mr-2 size-4" /> Mamba Robot
+            </Button>
+            <Button
+              variant="gold"
+              size="icon"
+              aria-label="Open admin actions"
+              title="Open admin actions"
+              onClick={() => setShowAdminMenu(true)}
+            >
+              <Menu className="size-5" />
+            </Button>
+          </div>
         </header>
+
+        {showMamba && (
+          <MambaAdminDialog
+            users={Object.fromEntries(
+              (users ?? []).map((u) => [
+                u.id,
+                {
+                  name: u.full_name || u.username || u.email,
+                  email: u.email,
+                },
+              ]),
+            )}
+            onClose={() => setShowMamba(false)}
+          />
+        )}
 
         <AdminActionsMenu
           open={showAdminMenu}

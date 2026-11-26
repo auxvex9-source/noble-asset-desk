@@ -6,6 +6,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BarChart3,
+  Bot,
   Briefcase,
   Building2,
   CandlestickChart,
@@ -32,6 +33,7 @@ import { AccountSettings, useAvatarUrl } from "@/components/dashboard/AccountSet
 import { AnalyticsPanel } from "@/components/dashboard/AnalyticsPanel";
 import { MyStocks, StockTrade } from "@/components/dashboard/StockTrade";
 import { ForexTrade, MyForex } from "@/components/dashboard/ForexTrade";
+import { MambaRobot } from "@/components/dashboard/MambaRobot";
 import { countryByName, formatMoney } from "@/lib/countries";
 import { statusMeta, TONE_CLASSES } from "@/lib/account-status";
 import { CRYPTO_OPTIONS, txnMeta } from "@/lib/transactions";
@@ -56,6 +58,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 const NAV = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "mamba", label: "Mamba Robot", icon: Bot },
   { key: "stocks", label: "Stock Trade", icon: LineChart },
   { key: "mystocks", label: "My Stocks", icon: Briefcase },
   { key: "forex", label: "Forex Market", icon: CandlestickChart },
@@ -314,6 +317,27 @@ function Dashboard() {
                 />
               </div>
 
+              <button
+                type="button"
+                onClick={() => setSection("mamba")}
+                className="flex w-full items-center gap-4 rounded-2xl border border-border bg-hero p-4 text-left shadow-lux transition hover:border-primary sm:p-5"
+              >
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold-gradient text-primary-foreground">
+                  <Bot className="size-6" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-lg font-bold tracking-wide">
+                    MAMBA ROBOT
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    Activate. Trade. Relax. Let Mamba Handle the Market.
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full border border-border px-3 py-1 text-xs font-medium">
+                  Open
+                </span>
+              </button>
+
               {nft ? <NftChart config={nft} money={money} /> : <PriceChart />}
 
               <div className="rounded-2xl border border-border bg-card p-4 shadow-lux sm:p-6">
@@ -321,6 +345,10 @@ function Dashboard() {
                 <TxnTable rows={(txns ?? []).slice(0, 5)} money={money} />
               </div>
             </div>
+          )}
+
+          {section === "mamba" && (
+            <MambaRobot onFundAccount={() => setSection("deposit")} />
           )}
 
           {section === "stocks" && (
