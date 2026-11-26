@@ -714,7 +714,46 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
                 <X className="size-5" />
               </button>
             </div>
-            {!subscriptionsOpen ? (
+            {balance < Number(confirmPkg.price_usd) ? (
+              <div className="mt-3 space-y-3 text-sm leading-relaxed">
+                <h4 className="font-display text-base font-bold">INSUFFICIENT WALLET BALANCE</h4>
+                <dl className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Your balance</dt>
+                    <dd className="font-semibold">{formatMoney(balance)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Package price</dt>
+                    <dd className="font-semibold">{formatMoney(Number(confirmPkg.price_usd))}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Still needed</dt>
+                    <dd className="font-semibold">
+                      {formatMoney(Number(confirmPkg.price_usd) - balance)}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-muted-foreground">
+                  Fund your account first, then come back and activate. Your deposit is credited
+                  to your wallet balance once it clears.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="gold"
+                    className="flex-1"
+                    onClick={() => {
+                      setConfirmPkg(null);
+                      onFundAccount();
+                    }}
+                  >
+                    <Wallet className="mr-2 size-4" /> FUND MY ACCOUNT
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmPkg(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            ) : !subscriptionsOpen ? (
               <div className="mt-3 space-y-3 text-sm leading-relaxed">
                 <p>
                   Subscriptions open once a verified live execution service is configured and
