@@ -755,17 +755,48 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
               </div>
             ) : !subscriptionsOpen ? (
               <div className="mt-3 space-y-3 text-sm leading-relaxed">
+                <dl className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Your balance</dt>
+                    <dd className="font-semibold">{formatMoney(balance)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Package price</dt>
+                    <dd className="font-semibold">{formatMoney(Number(confirmPkg.price_usd))}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Balance after activation</dt>
+                    <dd className="font-semibold">
+                      {formatMoney(balance - Number(confirmPkg.price_usd))}
+                    </dd>
+                  </div>
+                </dl>
                 <p>
-                  Subscriptions open once a verified live execution service is configured and
-                  enabled. Your wallet has not been charged.
+                  Your wallet covers this package. Subscriptions open once a verified live
+                  execution service is configured and enabled, so activation completes as soon as
+                  execution is live. Your wallet has not been charged.
                 </p>
                 <p className="text-muted-foreground">
                   This protects every member: Mamba packages are sold only when the robot can
-                  genuinely execute. You can send an annual request now and it will be reviewed.
+                  genuinely execute. You can top up your wallet now through the deposit flow so
+                  everything is ready, and you can send an annual request now and it will be
+                  reviewed.
                 </p>
-                <Button variant="gold" className="w-full" onClick={() => setConfirmPkg(null)}>
-                  Understood
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="gold"
+                    className="flex-1"
+                    onClick={() => {
+                      setConfirmPkg(null);
+                      onFundAccount();
+                    }}
+                  >
+                    <Wallet className="mr-2 size-4" /> FUND MY ACCOUNT
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmPkg(null)}>
+                    Close
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="mt-3 space-y-3 text-sm leading-relaxed">
