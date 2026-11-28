@@ -14,6 +14,7 @@ import {
 import { AdminUserActions } from "@/components/admin/AdminUserActions";
 import { formatMoney } from "@/lib/countries";
 import { WithdrawalsDialog } from "@/components/admin/WithdrawalsDialog";
+import { DepositsDialog } from "@/components/admin/DepositsDialog";
 import { UserStocksDialog } from "@/components/admin/UserStocksDialog";
 import { ForexStatsDialog } from "@/components/admin/ForexStatsDialog";
 import { StockChannelDialog } from "@/components/admin/StockChannelDialog";
@@ -47,6 +48,7 @@ function AdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showWithdrawals, setShowWithdrawals] = useState(false);
+  const [showDeposits, setShowDeposits] = useState(false);
   const [showMamba, setShowMamba] = useState(false);
   const [showStocks, setShowStocks] = useState(false);
   const [showForex, setShowForex] = useState(false);
@@ -85,6 +87,22 @@ function AdminPage() {
     queryFn: async () => {
       const { count } = await supabase
         .from("withdrawal_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "PENDING");
+      return count ?? 0;
+    },
+  });
+
+  const { data: pendingDeposits } = useQuery({
+    queryKey: ["pending-deposits-count"],
+    enabled: isAdmin === true,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      // deposit_requests is managed in Lovable Cloud and is not in the
+      // generated types, so this count uses a loose client view.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { count } = await (supabase as any)
+        .from("deposit_requests")
         .select("id", { count: "exact", head: true })
         .eq("status", "PENDING");
       return count ?? 0;
@@ -226,6 +244,7 @@ function AdminPage() {
           selectedUserId={selectedUserId}
           onUserChange={setSelectedUserId}
           pendingWithdrawals={pendingWithdrawals ?? 0}
+          pendingDeposits={pendingDeposits ?? 0}
           onShowStocks={() => {
             setShowAdminMenu(false);
             setShowStocks(true);
@@ -250,12 +269,28 @@ function AdminPage() {
             setShowAdminMenu(false);
             setShowWithdrawals(true);
           }}
+          onShowDeposits={() => {
+            setShowAdminMenu(false);
+            setShowDeposits(true);
+          }}
           onDeleted={() => {
             if (selectedUserId) handleDeleted(selectedUserId);
             setSelectedUserId("");
           }}
           onSignOut={signOut}
         />
+
+        {showDeposits && (
+          <DepositsDialog
+            users={Object.fromEntries(
+              (users ?? []).map((u) => [
+                u.id,
+                { name: u.full_name || u.username || u.email, currency: u.currency_code || "USD" },
+              ]),
+            )}
+            onClose={() => setShowDeposits(false)}
+          />
+        )}
 
         {showWithdrawals && (
           <WithdrawalsDialog
@@ -436,10 +471,12 @@ function AdminActionsMenu({
   selectedUserId,
   onUserChange,
   pendingWithdrawals,
+  pendingDeposits,
   onShowStocks,
   onShowForex,
   onShowChannel,
   onShowWithdrawals,
+  onShowDeposits,
   onDeleted,
   onSignOut,
 }: {
@@ -450,10 +487,12 @@ function AdminActionsMenu({
   selectedUserId: string;
   onUserChange: (userId: string) => void;
   pendingWithdrawals: number;
+  pendingDeposits: number;
   onShowStocks: () => void;
   onShowForex: () => void;
   onShowChannel: () => void;
   onShowWithdrawals: () => void;
+  onShowDeposits: () => void;
   onDeleted: () => void;
   onSignOut: () => void;
 }) {
@@ -505,6 +544,11 @@ function AdminActionsMenu({
               <BadgeCheck className="size-4" />
               Approve withdrawal
               {pendingWithdrawals ? ` (${pendingWithdrawals})` : ""}
+            </Button>
+            <Button variant="gold" className="justify-start" onClick={onShowDeposits}>
+              <BadgeCheck className="size-4" />
+              Approve deposits
+              {pendingDeposits ? ` (${pendingDeposits})` : ""}
             </Button>
           </div>
 

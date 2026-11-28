@@ -34,6 +34,7 @@ import { AnalyticsPanel } from "@/components/dashboard/AnalyticsPanel";
 import { MyStocks, StockTrade } from "@/components/dashboard/StockTrade";
 import { ForexTrade, MyForex } from "@/components/dashboard/ForexTrade";
 import { MambaRobot } from "@/components/dashboard/MambaRobot";
+import { DepositPanel } from "@/components/dashboard/DepositPanel";
 import { countryByName, formatMoney } from "@/lib/countries";
 import { statusMeta, TONE_CLASSES } from "@/lib/account-status";
 import { CRYPTO_OPTIONS, txnMeta } from "@/lib/transactions";
@@ -484,133 +485,6 @@ function TxnTable({ rows, money }: { rows: Txn[]; money: (n: number) => string }
         </tbody>
       </table>
     </div>
-  );
-}
-
-function DepositPanel({ currency }: { currency: string }) {
-  const [method, setMethod] = useState<"bank" | "crypto">("bank");
-  const [coin, setCoin] = useState(CRYPTO_OPTIONS[0]!.key);
-  const selected = CRYPTO_OPTIONS.find((c) => c.key === coin)!;
-
-  function copy(value: string, label: string) {
-    navigator.clipboard.writeText(value).then(
-      () => toast.success(`${label} copied`),
-      () => toast.error("Copy failed"),
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <MethodCard
-          active={method === "bank"}
-          onClick={() => setMethod("bank")}
-          icon={Building2}
-          title="Bank transfer"
-          sub={`Deposit in ${currency} · 1–3 business days`}
-        />
-        <MethodCard
-          active={method === "crypto"}
-          onClick={() => setMethod("crypto")}
-          icon={Wallet}
-          title="Crypto"
-          sub="BNB, Solana, Polygon, BTC, ETH · minutes"
-        />
-      </div>
-
-      {method === "bank" ? (
-        <div className="rounded-xl border border-border bg-secondary/40 p-4 text-sm">
-          <p className="font-medium">Bank transfer instructions</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Contact your account manager to receive the settlement bank details for {currency}{" "}
-            deposits. Transfers are credited to your balance once cleared.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <label className="block text-sm">
-            <span className="text-muted-foreground">Select crypto</span>
-            <select
-              value={coin}
-              onChange={(e) => setCoin(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              {CRYPTO_OPTIONS.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.name} ({c.network})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="rounded-xl border border-border bg-secondary/40 p-4">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              {selected.name} deposit address · {selected.network}
-            </p>
-            <p className="mt-2 break-all font-mono text-sm">{selected.address}</p>
-            <Button
-              variant="goldOutline"
-              size="sm"
-              className="mt-3"
-              onClick={() => copy(selected.address, "Address")}
-            >
-              <Copy className="size-3.5" /> Copy address
-            </Button>
-
-            {selected.memo && (
-              <div className="mt-4 border-t border-border pt-4">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Destination tag / memo (required)
-                </p>
-                <p className="mt-2 font-mono text-sm">{selected.memo}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => copy(selected.memo!, "Memo")}
-                >
-                  <Copy className="size-3.5" /> Copy memo
-                </Button>
-              </div>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Send only {selected.name} over {selected.network}. Your balance is credited after
-            network confirmation.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MethodCard({
-  active,
-  onClick,
-  icon: Icon,
-  title,
-  sub,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: typeof Wallet;
-  title: string;
-  sub: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={
-        "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors " +
-        (active ? "border-primary bg-primary/10" : "border-border bg-secondary/40")
-      }
-    >
-      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
-      <span className="min-w-0">
-        <span className="block font-medium">{title}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">{sub}</span>
-      </span>
-    </button>
   );
 }
 
