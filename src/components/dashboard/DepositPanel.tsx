@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CheckCircle2, Copy, Loader2, Wallet } from "lucide-react";
+import { Bot, Building2, CheckCircle2, Copy, Loader2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +24,7 @@ export function useMyDeposits() {
       if (!auth.user) return [] as DepositRequest[];
       const { data } = await db
         .from("deposit_requests")
-        .select("id, user_id, amount, method, crypto_key, reference, status, admin_reason, created_at")
+        .select("id, user_id, amount, method, crypto_key, reference, status, admin_reason, created_at, is_mamba")
         .eq("user_id", auth.user.id)
         .order("created_at", { ascending: false });
       return (data ?? []) as DepositRequest[];
@@ -32,7 +32,7 @@ export function useMyDeposits() {
   });
 }
 
-export function DepositPanel({ currency }: { currency: string }) {
+export function DepositPanel({ currency, mamba = false }: { currency: string; mamba?: boolean }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<"bank" | "crypto">("bank");
   const [coin, setCoin] = useState(CRYPTO_OPTIONS[0]!.key);
@@ -71,6 +71,7 @@ export function DepositPanel({ currency }: { currency: string }) {
       method: method === "crypto" ? "CRYPTO" : "BANK",
       crypto_key: method === "crypto" ? coin : "",
       reference: reference.trim(),
+      is_mamba: mamba,
     });
     setSaving(false);
     if (error) {
@@ -83,11 +84,26 @@ export function DepositPanel({ currency }: { currency: string }) {
       qc.invalidateQueries({ queryKey: ["my-deposits"] }),
       qc.invalidateQueries({ queryKey: ["dashboard"] }),
     ]);
-    toast.success("Payment submitted — pending approval. Your balance is credited once the company approves it.");
+    toast.success(
+      mamba
+        ? "Payment submitted — pending approval. Once approved it is credited to your Mamba balance."
+        : "Payment submitted — pending approval. Your balance is credited once the company approves it.",
+    );
   }
 
   return (
     <div className="space-y-5">
+      {mamba && (
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-4">
+          <p className="flex items-center gap-2 font-display text-base font-semibold">
+            <Bot className="size-4 text-primary" /> Mamba deposit
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            This deposit is for your Mamba Robot balance. Once the company approves it, the amount
+            is credited to your Mamba balance and your total balance.
+          </p>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <MethodCard
           active={method === "bank"}
@@ -206,7 +222,8 @@ export function DepositPanel({ currency }: { currency: string }) {
         </Button>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Only tap I HAVE PAID after you have completed the payment. Your payment stays pending
-          until the company approves it, and your balance is credited only on approval. If the
+          until the company approves it, and{" "}
+          {mamba ? "your Mamba balance" : "your balance"} is credited only on approval. If the
           company declines it, no amount is credited and you will see the reason below.
         </p>
       </div>
@@ -250,6 +267,7 @@ export function DepositList({
                     ? `${coin?.name ?? "Crypto"} · ${coin?.network ?? ""}`
                     : "Bank transfer"}{" "}
                   · {new Date(r.created_at).toLocaleString()}
+                  {r.is_mamba ? " · Mamba deposit" : ""}
                 </p>
               </div>
               <span

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   Bot,
   CheckCircle2,
   Clock3,
@@ -116,7 +115,7 @@ function useMambaState() {
           .eq("user_id", user?.id ?? "")
           .order("created_at", { ascending: false })
           .limit(100),
-        db.from("account_balances").select("balance").eq("user_id", user?.id ?? "").maybeSingle(),
+        db.from("account_balances").select("balance, mamba_balance").eq("user_id", user?.id ?? "").maybeSingle(),
       ]);
       return {
         packages: (pkgs.data ?? []) as MambaPackage[],
@@ -125,9 +124,22 @@ function useMambaState() {
         annual: (annual.data ?? []) as AnnualRequest[],
         trades: (trades.data ?? []) as TradeRecord[],
         balance: Number(balance.data?.balance ?? 0),
+        mambaBalance: Number(balance.data?.mamba_balance ?? 0),
       };
     },
   });
+}
+
+const SUBSCRIPTION_PLANS = [
+  { months: 1, label: "Monthly", days: 30 },
+  { months: 3, label: "Quarterly", days: 90 },
+  { months: 6, label: "Half year", days: 180 },
+  { months: 12, label: "Annual", days: 365 },
+] as const;
+
+function planPrice(monthlyPrice: number, months: number) {
+  const raw = monthlyPrice * months;
+  return months > 1 ? Math.round(raw * 0.9 * 100) / 100 : raw;
 }
 
 function secondsToMidnightUtc() {
@@ -160,6 +172,8 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
   const [sort, setSort] = useState("asc");
   const [compare, setCompare] = useState<string[]>([]);
   const [confirmPkg, setConfirmPkg] = useState<MambaPackage | null>(null);
+  const [subscribePkg, setSubscribePkg] = useState<MambaPackage | null>(null);
+  const [planMonths, setPlanMonths] = useState(1);
   const [payAnnual, setPayAnnual] = useState<AnnualRequest | null>(null);
   const [insufficient, setInsufficient] = useState<{ price: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -188,6 +202,7 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
   const allowance = activeSub?.daily_trade_allowance ?? 0;
   const remaining = Math.max(0, allowance - usedToday);
   const balance = data?.balance ?? 0;
+  const mambaBalance = data?.mambaBalance ?? 0;
 
   const filteredPackages = useMemo(() => {
     let list = data?.packages ?? [];
@@ -249,19 +264,27 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
     }
   }
 
-  async function requestAnnual(pkg: MambaPackage) {
+  async function subscribe(pkg: MambaPackage, months: number) {
     setBusy(true);
     try {
-      const { error } = await db.rpc("mamba_create_annual_request", {
+      const { error } = await db.rpc("mamba_subscribe", {
         p_package_id: pkg.id,
+        p_months: months,
       });
       if (error) throw new Error(error.message);
+      const plan = SUBSCRIPTION_PLANS.find((p) => p.months === months);
       toast.success(
-        "Annual request sent. The company reviews it and sets the annual price on approval.",
+        `${pkg.name} subscription is active for ${plan?.days ?? months * 30} days. The price was deducted from your Mamba balance.`,
       );
+      setSubscribePkg(null);
       refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Request failed.");
+      const message = e instanceof Error ? e.message : "Subscription failed.";
+      if (message.includes("Insufficient Mamba balance")) {
+        toast.error("Your Mamba balance does not cover this plan yet. Fund your Mamba balance first.");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -307,7 +330,7 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
             </p>
             <p className="text-xs text-muted-foreground">
               {activeSub
-                ? `${activeSub.term} · expires ${new Date(activeSub.expires_at).toLocaleDateString()}`
+                ? `${activeSub.term.replaceAll("_", " ")} · expires ${new Date(activeSub.expires_at).toLocaleDateString()}`
                 : "Choose a package below"}
             </p>
           </div>
@@ -333,28 +356,38 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
           </div>
           <div className="rounded-xl border border-border bg-card/70 p-3">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Wallet balance
+              Mamba balance
             </p>
-            <p className="mt-1 font-display text-base font-bold">{formatMoney(balance)}</p>
-            <p className="text-xs text-muted-foreground">Shared with your trading account</p>
+            <p className="mt-1 font-display text-base font-bold">{formatMoney(mambaBalance)}</p>
+            <p className="text-xs text-muted-foreground">For Mamba subscriptions</p>
           </div>
         </div>
       </section>
 
-      {!executionReady && (
-        <section className="flex gap-3 rounded-2xl border border-border bg-card p-4">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="text-sm leading-relaxed">
-            <p className="font-semibold">Live execution is not configured</p>
-            <p className="text-muted-foreground">
-              Mamba Robot is connected to your account, wallet and subscription system. Live trade
-              execution opens only when a verified execution service is configured and tested, so
-              no trade is placed and nothing is presented as executed until then. Packages,
-              allowances and annual requests below are real and ready.
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Mamba balance
+            </p>
+            <p className="mt-1 font-display text-3xl font-black">{formatMoney(mambaBalance)}</p>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              Your Mamba balance is funded by deposits made through this Mamba section. Once the
+              company approves a Mamba deposit, the amount appears here, and your subscriptions
+              are paid from this balance.
             </p>
           </div>
-        </section>
-      )}
+          <Button variant="gold" onClick={onFundAccount}>
+            <Wallet className="mr-2 size-4" /> FUND MY ACCOUNT
+          </Button>
+        </div>
+        {!executionReady && (
+          <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+            Live trade execution opens once a verified execution service is configured and
+            tested. Until then no trade is placed or presented as executed.
+          </p>
+        )}
+      </section>
 
       {paused && (
         <section className="rounded-2xl border border-border bg-card p-4 text-sm">
@@ -494,7 +527,8 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-display text-lg font-bold">Mamba packages</h3>
           <span className="text-xs text-muted-foreground">
-            {(data?.packages ?? []).length} monthly packages · 30 days each · annual by request
+            {(data?.packages ?? []).length} packages · monthly, quarterly, half-year and annual
+            subscription plans
           </span>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -616,8 +650,15 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
                   <Button variant="gold" disabled={busy || isCurrent} onClick={() => setConfirmPkg(pkg)}>
                     {isCurrent ? "Current plan" : activeSub ? "Switch" : "Activate"}
                   </Button>
-                  <Button variant="goldOutline" disabled={busy} onClick={() => requestAnnual(pkg)}>
-                    Annual plan
+                  <Button
+                    variant="goldOutline"
+                    disabled={busy}
+                    onClick={() => {
+                      setPlanMonths(1);
+                      setSubscribePkg(pkg);
+                    }}
+                  >
+                    Subscribe
                   </Button>
                 </div>
               </article>
@@ -628,9 +669,10 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
           <p className="mt-4 text-sm text-muted-foreground">No packages match your filters.</p>
         )}
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-          Annual plans run for 365 days. You send a request, the company reviews it and sets the
-          annual price, and payment is taken from your wallet only after approval. Allowances are
-          permitted executions, never a promise of profit.
+          Subscription plans run monthly (30 days), quarterly (90 days), half year (180 days) or
+          annual (365 days). Quarterly, half-year and annual plans carry a 10 percent discount.
+          Payment is deducted from your Mamba balance. Allowances are permitted executions, never
+          a promise of profit.
         </p>
       </section>
 
@@ -779,8 +821,7 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
                 <p className="text-muted-foreground">
                   This protects every member: Mamba packages are sold only when the robot can
                   genuinely execute. You can top up your wallet now through the deposit flow so
-                  everything is ready, and you can send an annual request now and it will be
-                  reviewed.
+                  everything is ready.
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -819,6 +860,117 @@ export function MambaRobot({ onFundAccount }: { onFundAccount: () => void }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {subscribePkg && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-display text-lg font-bold">{subscribePkg.name} · Subscribe</h3>
+              <button onClick={() => setSubscribePkg(null)} aria-label="Close">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="mt-3 space-y-3 text-sm leading-relaxed">
+              <p className="text-muted-foreground">
+                Choose your subscription plan. Payment is deducted from your Mamba balance.
+              </p>
+              <div className="space-y-2">
+                {SUBSCRIPTION_PLANS.map((plan) => {
+                  const price = planPrice(Number(subscribePkg.price_usd), plan.months);
+                  const selectedPlan = planMonths === plan.months;
+                  return (
+                    <button
+                      key={plan.months}
+                      type="button"
+                      onClick={() => setPlanMonths(plan.months)}
+                      className={
+                        "flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left " +
+                        (selectedPlan ? "border-primary bg-primary/10" : "border-border bg-background")
+                      }
+                    >
+                      <span>
+                        <span className="block font-semibold">{plan.label}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {plan.days} days · {subscribePkg.daily_trade_allowance} trades per day
+                          {plan.months > 1 ? " · 10% discount applied" : ""}
+                        </span>
+                      </span>
+                      <span className="font-display text-base font-bold">{formatMoney(price)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <dl className="grid gap-2 border-t border-border pt-3">
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Your Mamba balance</dt>
+                  <dd className="font-semibold">{formatMoney(mambaBalance)}</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Plan price</dt>
+                  <dd className="font-semibold">
+                    {formatMoney(planPrice(Number(subscribePkg.price_usd), planMonths))}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Mamba balance after payment</dt>
+                  <dd className="font-semibold">
+                    {formatMoney(
+                      mambaBalance - planPrice(Number(subscribePkg.price_usd), planMonths),
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              {mambaBalance < planPrice(Number(subscribePkg.price_usd), planMonths) ? (
+                <div className="space-y-3">
+                  <h4 className="font-display text-base font-bold">INSUFFICIENT MAMBA BALANCE</h4>
+                  <p className="text-muted-foreground">
+                    You still need{" "}
+                    {formatMoney(
+                      planPrice(Number(subscribePkg.price_usd), planMonths) - mambaBalance,
+                    )}{" "}
+                    in your Mamba balance for this plan. Fund your account through the Mamba
+                    deposit flow first, then come back and subscribe.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="gold"
+                      className="flex-1"
+                      onClick={() => {
+                        setSubscribePkg(null);
+                        onFundAccount();
+                      }}
+                    >
+                      <Wallet className="mr-2 size-4" /> FUND MY ACCOUNT
+                    </Button>
+                    <Button variant="ghost" onClick={() => setSubscribePkg(null)}>
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-muted-foreground">
+                    An allowance is a number of permitted executions, not a promise of profit.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="gold"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => subscribe(subscribePkg, planMonths)}
+                    >
+                      Confirm subscription
+                    </Button>
+                    <Button variant="ghost" onClick={() => setSubscribePkg(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -76,6 +76,7 @@ type NavKey = (typeof NAV)[number]["key"];
 
 function Dashboard() {
   const [section, setSection] = useState<NavKey>("overview");
+  const [depositForMamba, setDepositForMamba] = useState(false);
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -211,7 +212,10 @@ function Dashboard() {
             {NAV.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
-                onClick={() => setSection(key)}
+                onClick={() => {
+                  if (key === "deposit") setDepositForMamba(false);
+                  setSection(key);
+                }}
                 className={
                   "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors " +
                   (section === key
@@ -349,7 +353,12 @@ function Dashboard() {
           )}
 
           {section === "mamba" && (
-            <MambaRobot onFundAccount={() => setSection("deposit")} />
+            <MambaRobot
+              onFundAccount={() => {
+                setDepositForMamba(true);
+                setSection("deposit");
+              }}
+            />
           )}
 
           {section === "stocks" && (
@@ -385,7 +394,7 @@ function Dashboard() {
           {section === "deposit" && (
 
             <Panel title="Deposit funds" description="Fund your account by bank transfer or crypto.">
-              <DepositPanel currency={currency} />
+              <DepositPanel currency={currency} mamba={depositForMamba} />
             </Panel>
           )}
 

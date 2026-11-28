@@ -32,4 +32,5 @@ export type DepositRequest = {
   status: string;
   admin_reason: string;
   created_at: string;
+  is_mamba: boolean;
 };

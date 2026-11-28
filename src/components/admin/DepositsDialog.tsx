@@ -41,7 +41,7 @@ export function DepositsDialog({
     queryFn: async () => {
       const { data, error } = await db
         .from("deposit_requests")
-        .select("id, user_id, amount, method, crypto_key, reference, status, admin_reason, created_at")
+        .select("id, user_id, amount, method, crypto_key, reference, status, admin_reason, created_at, is_mamba")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as DepositRequest[];
@@ -127,7 +127,14 @@ export function DepositsDialog({
                   return (
                     <div key={r.id} className="rounded-xl border border-border p-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-medium">{u?.name ?? r.user_id.slice(0, 8)}</p>
+                        <p className="flex items-center gap-2 font-medium">
+                          {u?.name ?? r.user_id.slice(0, 8)}
+                          {r.is_mamba && (
+                            <span className="rounded-full bg-gold-gradient px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+                              Mamba deposit
+                            </span>
+                          )}
+                        </p>
                         <p className="font-display text-lg font-bold">
                           {formatMoney(Number(r.amount), u?.currency ?? "USD")}
                         </p>
@@ -188,6 +195,7 @@ export function DepositsDialog({
                         <p className="text-xs text-muted-foreground">
                           {formatMoney(Number(r.amount), u?.currency ?? "USD")} ·{" "}
                           {new Date(r.created_at).toLocaleDateString()}
+                          {r.is_mamba ? " · Mamba deposit" : ""}
                           {r.admin_reason ? ` · ${r.admin_reason}` : ""}
                         </p>
                       </div>
