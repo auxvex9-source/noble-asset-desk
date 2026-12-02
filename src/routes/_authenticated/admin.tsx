@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, Bot, CandlestickChart, LineChart, Loader2, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Bot, CandlestickChart, KeyRound, LineChart, Loader2, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { UserStocksDialog } from "@/components/admin/UserStocksDialog";
 import { ForexStatsDialog } from "@/components/admin/ForexStatsDialog";
 import { StockChannelDialog } from "@/components/admin/StockChannelDialog";
 import { MambaAdminDialog } from "@/components/admin/MambaAdmin";
+import { ClientCodesDialog } from "@/components/admin/ClientCodesDialog";
 import { useState } from "react";
 import {
   Dialog,
@@ -50,6 +51,7 @@ function AdminPage() {
   const [showWithdrawals, setShowWithdrawals] = useState(false);
   const [showDeposits, setShowDeposits] = useState(false);
   const [showMamba, setShowMamba] = useState(false);
+  const [showClientCodes, setShowClientCodes] = useState(false);
   const [showStocks, setShowStocks] = useState(false);
   const [showForex, setShowForex] = useState(false);
   const [showChannel, setShowChannel] = useState(false);
@@ -205,10 +207,15 @@ function AdminPage() {
               </h1>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="gold" onClick={() => setShowMamba(true)}>
-              <Bot className="mr-2 size-4" /> Mamba Robot
-            </Button>
+          <div className="flex shrink-0 items-start gap-2">
+            <div className="flex flex-col gap-2">
+              <Button variant="gold" onClick={() => setShowMamba(true)}>
+                <Bot className="mr-2 size-4" /> Mamba Robot
+              </Button>
+              <Button variant="gold" onClick={() => setShowClientCodes(true)}>
+                <KeyRound className="mr-2 size-4" /> Client codes
+              </Button>
+            </div>
             <Button
               variant="gold"
               size="icon"
@@ -233,6 +240,21 @@ function AdminPage() {
               ]),
             )}
             onClose={() => setShowMamba(false)}
+          />
+        )}
+
+        {showClientCodes && (
+          <ClientCodesDialog
+            users={Object.fromEntries(
+              (users ?? []).map((u) => [
+                u.id,
+                {
+                  name: u.full_name || u.username || u.email,
+                  email: u.email,
+                },
+              ]),
+            )}
+            onClose={() => setShowClientCodes(false)}
           />
         )}
 
